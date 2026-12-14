@@ -86,7 +86,17 @@ export function addMessage(text, { sender = '', receivedAt, persist = true } = {
     return { status: 'ignored' };
   }
   const { category, source } = categorize(parsed, state.rules);
+  const plan = parsed.installmentPlan; if (plan) delete parsed.installmentPlan;
   const tx = { id: uid(), ...parsed, category, categorySource: source, addedAt: new Date().toISOString() };
+  if (plan) { // كل طلب مقسّم = التزام مستقل: أول دفعة اندفعت الحين، والباقي بعدها
+    const d = new Date(tx.date);
+    const c = { id: uid(), kind: 'installment', name: `${plan.provider} · ${tx.merchant || 'طلب'}`, amount: tx.amount, day: d.getDate(), provider: plan.provider,
+      keyword: '', approx: false, total: plan.count, startDate: ymd(d), manualPaid: 1, auto: true, orderTotal: plan.total };
+    state.commitments.push(c);
+    tx.commitmentId = c.id; tx.bucket = 'commitment';
+    state.txs.push(tx); registerCard(tx); if (persist) save();
+    return { status: 'added', tx, installment: { count: plan.count, left: plan.count - 1, total: plan.total } };
+  }
   const dd = tx.type !== 'income' && state.debts.find((d) => d.direction === 'lent' && !d.principalTxId && Math.abs(d.amount - tx.amount) < 0.5 && Math.abs(new Date(tx.date) - new Date(d.date)) < 4 * 864e5);
   if (dd) { applyDebtLink(tx, dd, 'principal'); dd.principalTxId = tx.id; }
   const inv = !dd && matchInvestment(tx, state.investments);

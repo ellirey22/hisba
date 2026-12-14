@@ -130,3 +130,14 @@ t('سداد قسط مبكر يزيد المسدّد ويقلّل الباقي، 
   store.toggleCommitmentPaid(c.id, '2026-11');
   assert.equal(commitmentStatus(S().commitments.find((x) => x.id === c.id)).remaining, before.remaining);
 });
+t('رسالة تمارا «دفعة مقسمة إلى 4»: التزام جديد، دفعة أولى مسدّدة، وباقي ثلاث', () => {
+  const msg = 'تأكيد دفعة مقسمة إلى 4\nالمتجر: rainestore.com\nالطلب: 638.16 SAR\nالتاريخ: 14/01/2027';
+  const before = S().commitments.length;
+  const r = store.addMessage(msg);
+  assert.equal(r.status, 'added'); assert.equal(r.tx.amount, 159.54);
+  assert.equal(S().commitments.length, before + 1);
+  const c = S().commitments.find((x) => x.id === r.tx.commitmentId);
+  assert.equal(c.total, 4); assert.equal(c.provider, 'تمارا'); assert.equal(c.amount, 159.54);
+  const st = commitmentStatus(c);
+  assert.equal(st.paid, 1); assert.equal(st.remaining, 3);
+});

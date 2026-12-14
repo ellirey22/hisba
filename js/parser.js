@@ -246,6 +246,17 @@ export function parseSMS(raw, opts = {}) {
   const amt = extractAmount(text);
   if (!amt) return null;
 
+  // تقسيط (تمارا/تابي): «دفعة مقسمة إلى ٤» ← المبلغ الكلي للطلب، واللي ينخصم الحين هو الدفعة الأولى
+  const pm = text.match(/(?:مقسم[ةه]?|مقسّم[ةه]?|تقسيط|قسّم|قسم)\s*(?:إلى|الى|على|في)?\s*(\d{1,2})\s*(?:دفعات|دفعة|أقساط|اقساط)?/);
+  if (pm && +pm[1] >= 2 && +pm[1] <= 24 && /دفعة|دفعات|تمارا|tamara|تابي|tabby/i.test(text)) {
+    const n = +pm[1], per = Math.round((amt.amount / n) * 100) / 100;
+    const nd = extractDate(text, new Date(now.getTime() + 400 * 864e5)); // تاريخ الرسالة غالباً موعد الدفعة الجاية
+    return {
+      type: 'purchase', amount: per, currency: amt.currency, merchant: extractMerchant(text) || '', card: extractCard(text), bank: detectBank(text, opts.sender || ''),
+      channel: detectChannel(text), date: now.toISOString(), raw: String(raw).trim(), confidence: 'high',
+      installmentPlan: { count: n, total: amt.amount, provider: /tabby|تابي/i.test(text) ? 'تابي' : 'تمارا', nextDue: nd && nd > now ? nd.toISOString() : '' },
+    };
+  }
   const date = extractDate(text, now);
   // لو التاريخ المستخرج بعيد جداً عن وقت الاستلام والرسالة جاية من الاختصار، نعتمد وقت الاستلام
   const useDate = date && (!opts.receivedAt || Math.abs(now - date) < 3 * 864e5) ? date : now;

@@ -226,6 +226,10 @@ function announce(res) {
   if (res.status === 'added') {
     ui.flashId = res.tx.id; setTimeout(() => { ui.flashId = null; }, 2500);
     const t = res.tx, c = cat(t.category);
+    if (res.installment) {
+      const i = res.installment;
+      return toast(`🧩 طلب مقسّم على ${i.count}: دفعت الأولى <b>${money(t.amount)} ر.س</b> — باقي ${i.left} ${i.left === 1 ? 'دفعة' : 'دفعات'} وانضاف في الالتزامات <button class="tact" data-edit-tx="${t.id}">تعديل</button>`, 7000);
+    }
     const cm = t.commitmentId && store.getState().commitments.find((x) => x.id === t.commitmentId);
     const iv = t.investmentId && store.getState().investments.find((x) => x.id === t.investmentId);
     if (iv && iv.variable && iv.cap > 0) {
