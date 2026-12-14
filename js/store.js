@@ -91,7 +91,7 @@ export function addMessage(text, { sender = '', receivedAt, persist = true } = {
   if (plan) { // كل طلب مقسّم = التزام مستقل: أول دفعة اندفعت الحين، والباقي بعدها
     const d = new Date(tx.date);
     const c = { id: uid(), kind: 'installment', name: plan.provider ? `${plan.provider} · ${tx.merchant || 'طلب'}` : (tx.merchant || 'طلب مقسّم'), amount: tx.amount, day: d.getDate(), provider: plan.provider,
-      keyword: '', approx: false, total: plan.count, startDate: ymd(d), manualPaid: 1, auto: true, orderTotal: plan.total };
+      keyword: '', approx: false, total: plan.count, startDate: ymd(d), manualPaid: 1, auto: true, monthlyOnly: true, orderTotal: plan.total };
     state.commitments.push(c);
     tx.commitmentId = c.id; tx.bucket = 'commitment';
     state.txs.push(tx); registerCard(tx); if (persist) save();

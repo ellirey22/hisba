@@ -217,3 +217,11 @@ t('دفعة تابي المربوطة بالتزام وهي «شهري» ما ت
   assert.ok(Math.abs(r.plan.commitments - 128.75) < 0.01);
   assert.ok(Math.abs(r.dailyLeft - r.plan.daily * r.plan.days) < 0.01, 'dailyLeft ' + r.dailyLeft);
 });
+t('التزام «من الشهر بس» ينقص المتبقي بدون ما يلمس الحد اليومي', () => {
+  const st = base({ savings: 0 }); st.commitments = [{ id: 'm', kind: 'installment', name: 'تمارا', amount: 159.54, day: 28, total: 4, startDate: '2026-10-28', manualPaid: 1, monthlyOnly: true, paid: { '2026-10': true } }];
+  const r = today(st, [], D('2026-10-29T18:00'));
+  assert.equal(r.plan.commitmentsMonthly, 159.54); assert.equal(r.plan.commitments, 0);
+  assert.ok(Math.abs(r.plan.daily - 10000 / 30) < 0.01, 'daily');
+  assert.ok(Math.abs(r.dailyLeft - (r.plan.daily * 30 - 159.54)) < 0.01);
+  assert.ok(Math.abs(r.monthRemaining - (10000 - 159.54)) < 0.01);
+});

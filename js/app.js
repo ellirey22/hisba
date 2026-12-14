@@ -1177,6 +1177,7 @@ function openCommitmentSheet(c = {}, focusSample = false, fromTx = null) {
     <label class="field">كلمة تظهر في رسالة البنك عند السداد <span class="small">(اختياري: عشان أربط عمليات السداد بهذا الالتزام وما أحسبها من حدك اليومي)</span>
       <input type="text" id="c-key" value="${esc(c.keyword || '')}" placeholder="مثلاً: tabby أو اسم المؤجر"></label>
     <label class="switch"><input type="checkbox" id="c-approx" ${c.approx ? 'checked' : ''}> المبلغ تقريبي (يزيد أحياناً مثل فاتورة الجوال)</label>
+    <label class="switch"><input type="checkbox" id="c-monly" ${c.monthlyOnly ? 'checked' : ''}> ينقص من الشهر بس (بدون حدي اليومي)</label>
     <button class="btn primary block" id="c-save">حفظ</button>
     ${c.id ? '<button class="btn danger block" id="c-del">حذف</button>' : ''}`, (p) => {
     const sync = () => { $('#c-finite', p).hidden = !['installment', 'loan'].includes($('#c-kind', p).value); };
@@ -1192,7 +1193,7 @@ function openCommitmentSheet(c = {}, focusSample = false, fromTx = null) {
         startDate = $('#c-paidon', p).value; totalN = 1 + (parseInt($('#c-left', p).value, 10) || 0);
       }
       const saved = store.saveCommitment({
-        id: c.id, kind, name, amount, keyword: $('#c-key', p).value.trim(), approx: $('#c-approx', p).checked,
+        id: c.id, kind, name, amount, keyword: $('#c-key', p).value.trim(), approx: $('#c-approx', p).checked, monthlyOnly: $('#c-monly', p).checked,
         day: parseInt($('#c-day', p).value, 10) || (startDate ? new Date(startDate).getDate() : 1),
         provider: finite ? $('#c-provider', p).value : '', total: finite ? totalN : 0,
         startDate: finite ? startDate : '',
@@ -1230,6 +1231,7 @@ function renderSettings() {
     ${P ? `<div class="plan small">
       <div class="kv"><span>الراتب</span><span>${money(P.salary, 0)}</span></div>
       <div class="kv"><span>− الالتزامات المسدّدة</span><span>${money(P.commitments, 0)}</span></div>
+      ${P.commitmentsMonthly ? `<div class="kv"><span>− مسدّد من الشهر بس</span><span>${money(P.commitmentsMonthly, 0)}</span></div>` : ''}
       ${P.investments || P.investmentsPlanned ? `<div class="kv"><span>− الاستثمار المحوَّل</span><span>${money(P.investments, 0)}</span></div>` : ''}
       ${P.extraSavings ? `<div class="kv"><span>− ادخار إضافي</span><span>${money(P.extraSavings, 0)}</span></div>` : ''}
       ${TD?.plan?.unplanned ? `<div class="kv"><span>− تحويلات متغيّرة (أوبشن)</span><span>${money(TD.plan.unplanned, 0)}</span></div>` : ''}
