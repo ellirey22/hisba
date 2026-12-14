@@ -254,7 +254,7 @@ export function parseSMS(raw, opts = {}) {
     return {
       type: 'purchase', amount: per, currency: amt.currency, merchant: extractMerchant(text) || '', card: extractCard(text), bank: detectBank(text, opts.sender || ''),
       channel: detectChannel(text), date: now.toISOString(), raw: String(raw).trim(), confidence: 'high',
-      installmentPlan: { count: n, total: amt.amount, provider: /tabby|تابي/i.test(text) ? 'تابي' : 'تمارا', nextDue: nd && nd > now ? nd.toISOString() : '' },
+      installmentPlan: { count: n, total: amt.amount, provider: /tabby|تابي/i.test(text) ? 'تابي' : /tamara|تمارا/i.test(text) ? 'تمارا' : '', nextDue: nd && nd > now ? nd.toISOString() : '' },
     };
   }
   const date = extractDate(text, now);

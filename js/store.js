@@ -90,12 +90,12 @@ export function addMessage(text, { sender = '', receivedAt, persist = true } = {
   const tx = { id: uid(), ...parsed, category, categorySource: source, addedAt: new Date().toISOString() };
   if (plan) { // كل طلب مقسّم = التزام مستقل: أول دفعة اندفعت الحين، والباقي بعدها
     const d = new Date(tx.date);
-    const c = { id: uid(), kind: 'installment', name: `${plan.provider} · ${tx.merchant || 'طلب'}`, amount: tx.amount, day: d.getDate(), provider: plan.provider,
+    const c = { id: uid(), kind: 'installment', name: plan.provider ? `${plan.provider} · ${tx.merchant || 'طلب'}` : (tx.merchant || 'طلب مقسّم'), amount: tx.amount, day: d.getDate(), provider: plan.provider,
       keyword: '', approx: false, total: plan.count, startDate: ymd(d), manualPaid: 1, auto: true, orderTotal: plan.total };
     state.commitments.push(c);
     tx.commitmentId = c.id; tx.bucket = 'commitment';
     state.txs.push(tx); registerCard(tx); if (persist) save();
-    return { status: 'added', tx, installment: { count: plan.count, left: plan.count - 1, total: plan.total } };
+    return { status: 'added', tx, installment: { count: plan.count, left: plan.count - 1, total: plan.total, needsProvider: !plan.provider } };
   }
   const dd = tx.type !== 'income' && state.debts.find((d) => d.direction === 'lent' && !d.principalTxId && Math.abs(d.amount - tx.amount) < 0.5 && Math.abs(new Date(tx.date) - new Date(d.date)) < 4 * 864e5);
   if (dd) { applyDebtLink(tx, dd, 'principal'); dd.principalTxId = tx.id; }
@@ -387,6 +387,15 @@ export function deleteDebtPayment(debtId, paymentId) {
 // ---------- علامات «تم» لكل دورة ----------
 const flip = (obj, key) => { const o = { ...(obj || {}) }; if (o[key]) delete o[key]; else o[key] = true; return o; };
 /** علامة السداد: للالتزامات المقسّطة تزيد عدد الدفعات المسدّدة (حتى قبل الموعد)، والإلغاء يرجعها */
+/** يحدّث جهة الطلب المقسّم وعدد دفعاته والمسدّد منها */
+export function updateInstallment(commitmentId, { provider, name, total, paid }) {
+  const c = state.commitments.find((x) => x.id === commitmentId); if (!c) return;
+  if (provider != null) c.provider = provider;
+  if (name) c.name = name;
+  if (total >= 1) c.total = total;
+  if (paid >= 0) c.manualPaid = Math.min(paid, c.total);
+  save();
+}
 export function toggleCommitmentPaid(id, key) {
   const c = state.commitments.find((x) => x.id === id); if (!c) return;
   const on = !c.paid?.[key];

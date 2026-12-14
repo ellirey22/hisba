@@ -228,6 +228,7 @@ function announce(res) {
     const t = res.tx, c = cat(t.category);
     if (res.installment) {
       const i = res.installment;
+      if (i.needsProvider) { toast('🧩 طلب مقسّم — حدّد الجهة وعدد الدفعات', 4000); setTimeout(() => openInstallmentSheet(t.id), 350); return; }
       return toast(`🧩 طلب مقسّم على ${i.count}: دفعت الأولى <b>${money(t.amount)} ر.س</b> — باقي ${i.left} ${i.left === 1 ? 'دفعة' : 'دفعات'} وانضاف في الالتزامات <button class="tact" data-edit-tx="${t.id}">تعديل</button>`, 7000);
     }
     const cm = t.commitmentId && store.getState().commitments.find((x) => x.id === t.commitmentId);
@@ -566,6 +567,33 @@ function openTxSheet(id) {
     });
     $('#e-unlink', p)?.addEventListener('click', () => { store.unlinkTx(id); closeSheet(); toast('✅ انفكّ الربط، والعملية رجعت تنحسب كصرف عادي'); });
     $('#del', p).onclick = () => { if (confirm('تحذف العملية؟')) { store.deleteTx(id); closeSheet(); } };
+  });
+}
+
+// ---------------- طلب مقسّم ما عرفت جهته ----------------
+function openInstallmentSheet(txId) {
+  const st = store.getState(); const tx = st.txs.find((x) => x.id === txId); const c = tx && st.commitments.find((x) => x.id === tx.commitmentId);
+  if (!c) return;
+  let prov = '';
+  const provs = ['تمارا', 'تابي', 'بنك', 'أخرى'];
+  openSheet(`
+    <h3>طلب مقسّم — أي جهة؟</h3>
+    <p class="muted small">${esc(tx.merchant || 'طلب')} · الدفعة الأولى ${money(tx.amount)} ر.س</p>
+    <div class="chips" id="ip-chips">${provs.map((x) => `<button class="chip" data-p="${x}">${x}</button>`).join('')}</div>
+    <label class="field" id="ip-other" hidden>اسم الجهة<input type="text" id="ip-name"></label>
+    <label class="field">عدد الدفعات الكلي<input type="text" data-num inputmode="numeric" id="ip-total" value="${c.total}"></label>
+    <label class="field">كم دفعة اندفعت الحين؟<input type="text" data-num inputmode="numeric" id="ip-paid" value="1"></label>
+    <button class="btn primary block" id="ip-save">حفظ</button>`, (p) => {
+    p.querySelectorAll('#ip-chips .chip').forEach((b) => b.onclick = () => {
+      prov = b.dataset.p; p.querySelectorAll('#ip-chips .chip').forEach((x) => x.classList.toggle('active', x === b));
+      $('#ip-other', p).hidden = prov !== 'أخرى';
+    });
+    $('#ip-save', p).onclick = () => {
+      if (!prov) return toast('اختر الجهة');
+      const label = prov === 'أخرى' ? ($('#ip-name', p).value.trim() || 'تقسيط') : prov;
+      store.updateInstallment(c.id, { provider: label, name: `${label} · ${tx.merchant || 'طلب'}`, total: parseInt($('#ip-total', p).value, 10) || c.total, paid: parseInt($('#ip-paid', p).value, 10) || 1 });
+      closeSheet(); toast('✅ انحفظ الطلب المقسّط في الالتزامات');
+    };
   });
 }
 
