@@ -320,6 +320,10 @@ export function cycleReport(state, txs, range, dailyLimit = 0) {
   };
 
   const byCategory = group((t) => t.category, (t) => t.category);
+  // تفصيل داخل التصنيف الرئيسي (بنزين/غسيل داخل المواصلات…): يبقى تحت نفس التصنيف في التقرير
+  const subMap = {};
+  for (const t of exp) { if (!t.sub) continue; const k = `${t.category}|${t.sub}`; (subMap[k] ??= { key: k, category: t.category, sub: t.sub, total: 0, count: 0 }); subMap[k].total += v(t); subMap[k].count++; }
+  const bySub = Object.values(subMap).sort((a, b) => b.total - a.total);
   const merchants = group((t) => normalizeMerchant(t.merchant) || null, (t) => t.merchant);
   for (const m of merchants) m.category = exp.find((t) => normalizeMerchant(t.merchant) === m.key)?.category;
   const byCard = group((t) => `${t.bank}|${t.card}`, (t) => t.card ? `${t.bank} •${t.card}` : t.bank);
@@ -343,7 +347,7 @@ export function cycleReport(state, txs, range, dailyLimit = 0) {
   const wd = weekday.indexOf(Math.max(...weekday));
   const activeDays = perDay.filter((x) => x > 0).length;
   return {
-    range, days, total, income, count: exp.length, byCategory, merchants, byCard, byBucket, perDay, topDay,
+    range, days, total, income, count: exp.length, byCategory, bySub, merchants, byCard, byBucket, perDay, topDay,
     topWeekday: total ? { name: WEEKDAYS[wd], total: weekday[wd], pct: (weekday[wd] / total) * 100 } : null,
     weekday, slots, avgPerDay: total / days, activeDays, noSpendDays: days - activeDays,
     daysOver: dailyLimit > 0 ? perDayDaily.filter((x) => x > dailyLimit).length : null,

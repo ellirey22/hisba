@@ -242,7 +242,10 @@ function announce(res) {
     else if (t.type === 'purchase' && (!t.merchant || t.categorySource === 'default')) {
       toast(`❓ انضافت <b>${money(t.amount)} ${curLabel(t.currency)}</b> بس ما عرفت وين — حدّد المكان والتصنيف`, 4500);
       setTimeout(() => openTxSheet(t.id), 450);
-    } else toast(`${c.icon} انضافت: <b>${money(t.amount)} ${curLabel(t.currency)}</b> — ${esc(t.merchant || 'بدون اسم')} (${c.name}) <button class="tact" data-edit-tx="${t.id}">تعديل</button>`, 6000);
+    } else {
+      toast(`${c.icon} انضافت: <b>${money(t.amount)} ${curLabel(t.currency)}</b> — ${esc(t.merchant || 'بدون اسم')} (${c.name}) <button class="tact" data-edit-tx="${t.id}">تعديل</button>`, 6000);
+      if (CATEGORIES[t.category]?.ask && !t.sub) setTimeout(() => openSubSheet(t.id), 450);
+    }
   } else if (res.status === 'duplicate') toast('هذي الرسالة مضافة من قبل 👌');
   else if (res.status === 'unparsed') { toast('ما فهمت الرسالة — عدّلها وأنا أحفظها'); const u = store.getState().unparsed[0]; if (u) setTimeout(() => openFixSheet(u), 350); }
   else toast('الرسالة مو عملية مالية (رمز تحقق أو عملية مرفوضة) — تم تجاهلها');
@@ -423,7 +426,7 @@ function syncTabs() {
 function txRow(t, opt = {}) {
   const c = cat(t.category);
   const sign = t.type === 'income' ? '+' : '';
-  const meta = (opt.rel ? [`${relDay(t.date)} ${timeFmt.format(new Date(t.date))}`, c.name] : [timeFmt.format(new Date(t.date)), cardName(t.bank, t.card), c.name]).filter(Boolean).join(' · ');
+  const meta = (opt.rel ? [`${relDay(t.date)} ${timeFmt.format(new Date(t.date))}`, c.name + (t.sub ? ` · ${t.sub}` : '')] : [timeFmt.format(new Date(t.date)), cardName(t.bank, t.card), c.name + (t.sub ? ` · ${t.sub}` : '')]).filter(Boolean).join(' · ');
   const bk = budget.counts(t) && store.getState().settings.budget.salary > 0 ? budget.bucketOf(t, store.getState()) : 'daily';
   return `<li class="row ${t.excluded ? 'excluded' : ''} ${ui.flashId === t.id ? 'flash' : ''}" data-id="${t.id}">
     <div class="ic" style="--tint:${c.color}">${c.icon}</div>
@@ -486,6 +489,7 @@ function openTxSheet(id) {
     <label class="field">التصنيف</label>
     <div class="chips" id="cat-chips">${Object.entries(CATEGORIES).map(([k, c]) =>
       `<button class="chip ${k === t.category ? 'active' : ''}" data-k="${k}">${c.icon} ${c.name}</button>`).join('')}</div>
+    <div id="sub-wrap"></div>
     <label class="switch"><input type="checkbox" id="apply-all" checked> طبّق على كل عمليات «${esc(t.merchant || '—')}» وتعلّمها للمستقبل</label>
     ${hasBudget && budget.counts(t) ? `<label class="field">تنحسب من</label>
     <div class="chips" id="bk-chips">${Object.entries(BUCKETS).map(([k, b]) =>
@@ -514,8 +518,16 @@ function openTxSheet(id) {
       <button class="btn block" id="e-reparse" style="margin-top:6px">إعادة قراءة الرسالة</button></details>` : ''}
     <button class="btn primary block" id="save">حفظ</button>
     <button class="btn danger block" id="del">حذف العملية</button>`, (p) => {
+    let chosenSub = t.sub || '';
+    const drawSubs = () => {
+      const subs = CATEGORIES[chosen]?.subs;
+      $('#sub-wrap', p).innerHTML = subs ? `<label class="field">التفصيل <span class="small">(يبقى تحت «${esc(CATEGORIES[chosen].name)}» في التقرير)</span></label><div class="chips" id="sub-chips">${subs.map((x) => `<button class="chip ${x === chosenSub ? 'active' : ''}" data-s="${esc(x)}">${esc(x)}</button>`).join('')}</div>` : '';
+      p.querySelectorAll('#sub-chips .chip').forEach((b) => b.onclick = () => { chosenSub = chosenSub === b.dataset.s ? '' : b.dataset.s; drawSubs(); });
+    };
+    drawSubs();
     p.querySelectorAll('#cat-chips .chip').forEach((b) => b.onclick = () => {
-      chosen = b.dataset.k; p.querySelectorAll('#cat-chips .chip').forEach((x) => x.classList.toggle('active', x === b));
+      chosen = b.dataset.k; if (!CATEGORIES[chosen]?.subs?.includes(chosenSub)) chosenSub = '';
+      p.querySelectorAll('#cat-chips .chip').forEach((x) => x.classList.toggle('active', x === b)); drawSubs();
     });
     p.querySelectorAll('#bk-chips .chip').forEach((b) => b.onclick = () => {
       chosenBucket = b.dataset.b; p.querySelectorAll('#bk-chips .chip').forEach((x) => x.classList.toggle('active', x === b));
@@ -528,7 +540,7 @@ function openTxSheet(id) {
       const amount = parseFloat($('#e-amount', p).value);
       store.updateTx(id, {
         merchant: $('#e-merchant', p).value.trim(), type: $('#e-type', p).value,
-        amount: isFinite(amount) && amount > 0 ? amount : t.amount, excluded: $('#e-excl', p).checked, confidence: 'high',
+        amount: isFinite(amount) && amount > 0 ? amount : t.amount, excluded: $('#e-excl', p).checked, confidence: 'high', sub: chosenSub,
       });
       if (chosen !== t.category || $('#apply-all', p).checked && t.categorySource !== 'manual') {
         const n = store.setCategory(id, chosen, $('#apply-all', p).checked);
@@ -567,6 +579,18 @@ function openTxSheet(id) {
     });
     $('#e-unlink', p)?.addEventListener('click', () => { store.unlinkTx(id); closeSheet(); toast('✅ انفكّ الربط، والعملية رجعت تنحسب كصرف عادي'); });
     $('#del', p).onclick = () => { if (confirm('تحذف العملية؟')) { store.deleteTx(id); closeSheet(); } };
+  });
+}
+
+// ---------------- تفصيل التصنيف (طعام/قهوة/بنزين…) ----------------
+function openSubSheet(txId) {
+  const t = store.getState().txs.find((x) => x.id === txId); const subs = t && CATEGORIES[t.category]?.subs; if (!subs) return;
+  openSheet(`<h3>${t.category === 'delivery' ? 'إيش طلبت؟' : 'وش نوع المصروف؟'}</h3>
+    <p class="muted small">${esc(t.merchant || '')} · ${money(t.amount)} ر.س — يبقى تحت «${esc(CATEGORIES[t.category].name)}» في التقرير</p>
+    <div class="chips" id="sub-chips">${subs.map((x) => `<button class="chip" data-s="${esc(x)}">${esc(x)}</button>`).join('')}</div>
+    <button class="btn block" id="sub-skip">تخطّي</button>`, (p) => {
+    p.querySelectorAll('#sub-chips .chip').forEach((b) => b.onclick = () => { store.updateTx(txId, { sub: b.dataset.s }); closeSheet(); toast(`✅ ${esc(b.dataset.s)}`); });
+    $('#sub-skip', p).onclick = closeSheet;
   });
 }
 
@@ -843,6 +867,7 @@ function reportPlaces(R) {
           <div class="main"><div class="title">${cat(c.key).name}</div><div class="meta">${c.count} عملية · ${ms.length} مكان · <span class="num">${fmt(c.pct)}%</span></div></div>
           <div class="amt">${money(c.total, 0)} ر.س</div><span class="chev">${open ? '▴' : '▾'}</span></div>
         ${pctBar(c.pct, cat(c.key).color)}
+        ${open && R.bySub?.some((x) => x.category === c.key) ? `<div class="subs">${R.bySub.filter((x) => x.category === c.key).map((x) => `<span class="sub-chip">${esc(x.sub)} <b>${money(x.total, 0)}</b></span>`).join('')}</div>` : ''}
         ${open ? `<ul class="list">${ms.map((m) => `<li class="row" data-merchant="${esc(m.key)}"><div class="main"><div class="title">${esc(m.label)}</div>
           <div class="meta">${m.count} ${m.count > 2 && m.count < 11 ? 'مرات' : 'مرة'} · متوسط ${money(m.total / m.count, 0)} ر.س</div></div>
           <div class="amt">${money(m.total, 0)} ر.س</div></li>`).join('')}</ul>` : ''}

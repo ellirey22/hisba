@@ -2,9 +2,9 @@
 
 export const CATEGORIES = {
   restaurants: { name: 'مطاعم وكافيهات', icon: '🍔', color: '#ff9500' },
-  delivery:    { name: 'تطبيقات توصيل',  icon: '🛵', color: '#ff5e3a' },
+  delivery:    { name: 'تطبيقات توصيل',  icon: '🛵', color: '#ff5e3a', ask: true, subs: ['طعام', 'قهوة', 'سوبرماركت', 'أخرى'] },
   groceries:   { name: 'بقالة وسوبرماركت', icon: '🛒', color: '#34c759' },
-  transport:   { name: 'مواصلات ووقود',  icon: '⛽', color: '#007aff' },
+  transport:   { name: 'مواصلات ووقود',  icon: '⛽', color: '#007aff', ask: true, subs: ['بنزين', 'غسيل سيارة', 'مواقف', 'أوبر وتاكسي', 'صيانة', 'أخرى'] },
   shopping:    { name: 'تسوق',           icon: '🛍️', color: '#af52de' },
   entertainment:{ name: 'ترفيه',         icon: '🎬', color: '#ff2d55' },
   subscriptions:{ name: 'اشتراكات',       icon: '🔁', color: '#5856d6' },
