@@ -861,15 +861,18 @@ function reportArchive(all, hasBudget, payday) {
     const snap = s.archive.find((a) => a.start === r.start.toISOString());
     const salary = snap?.salary ?? (o === 0 ? budget.plan(s)?.salary : null) ?? s.settings.budget.salary;
     const R = budget.cycleReport(s, all, r, snap?.daily || 0);
-    rows.push({ o, r, R, salary });
+    // الباقي الفعلي: الراتب ناقص الالتزامات المسدّدة والاستثمار والادخار وكل المصاريف (مو بس الصرف)
+    let left = null;
+    if (hasBudget) { try { const T = budget.today(s, all, o === 0 ? new Date() : new Date(r.end - 864e5)); if (T && !T.pending) left = T.monthRemaining; } catch { /* نتجاهل */ } }
+    rows.push({ o, r, R, salary, left });
   }
   const max = Math.max(...rows.map((x) => x.R.total), 1);
   return `<p class="small muted" style="margin:0 4px 10px">كل ${hasBudget ? 'دورة راتب' : 'شهر'} يتأرشف تلقائياً. اضغط على أي وحدة عشان تفتح تقريرها.</p>
-    <div class="card" style="padding:4px 14px"><ul class="list">${rows.map(({ o, r, R, salary }) => `
+    <div class="card" style="padding:4px 14px"><ul class="list">${rows.map(({ o, r, R, salary, left }) => `
       <li class="row" data-cycle="${o}"><div class="main"><div class="title">${r.start.getDate()} ${shortMonth.format(r.start)} – ${new Date(r.end - 1).getDate()} ${shortMonth.format(new Date(r.end - 1))} ${r.start.getFullYear()}${o === 0 ? '<span class="badge">الحالية</span>' : ''}</div>
         <div class="meta">${R.count} عملية${R.topDay ? ` · أكثر يوم ${R.topDay.date.getDate()} ${shortMonth.format(R.topDay.date)}` : ''}${R.byCategory[0] ? ` · أكثر تصنيف ${cat(R.byCategory[0].key).name}` : ''}</div>
         ${pctBar((R.total / max) * 100)}</div>
-        <div class="amt">${money(R.total, 0)} ر.س${hasBudget && salary ? `<div class="small ${salary - R.total >= 0 ? 'good' : 'bad'}">${salary - R.total >= 0 ? 'وفّرت' : 'تجاوزت'} ${money(Math.abs(salary - R.total), 0)}</div>` : ''}</div></li>`).join('')}</ul></div>`;
+        <div class="amt">${money(R.total, 0)} ر.س${left != null ? `<div class="small ${left >= 0 ? 'good' : 'bad'}">${o === 0 ? (left >= 0 ? 'متبقي' : 'تجاوزت') : (left >= 0 ? 'وفّرت' : 'تجاوزت')} ${money(Math.abs(left), 0)}</div>` : ''}</div></li>`).join('')}</ul></div>`;
 }
 
 // ---------------- الالتزامات ----------------
