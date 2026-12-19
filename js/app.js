@@ -749,6 +749,35 @@ function renderReports() {
 
 const pctBar = (pct, color = 'var(--primary)') => `<div class="meter thin"><span style="width:${Math.min(pct, 100)}%;background:${color}"></span></div>`;
 
+/** خلاصة الفترة: وفّرت / استثمرت / التزامات / ديون سددتها أو انسددت لك */
+function achievementsCard(range, withLeft) {
+  const s = store.getState(), rates = s.settings.rates;
+  const inR = (d) => { const x = new Date(d); return x >= range.start && x < range.end; };
+  const now = new Date(), current = now >= range.start && now < range.end;
+  const txs = budget.tracked(s, s.txs).filter((t) => inR(t.date) && !t.excluded && t.type !== 'income');
+  const variableIds = new Set((s.investments || []).filter((i) => i.variable).map((i) => i.id));
+  const txInv = txs.filter((t) => t.investmentId).reduce((a, t) => a + sar(t, rates), 0);
+  const varInv = txs.filter((t) => variableIds.has(t.investmentId)).reduce((a, t) => a + sar(t, rates), 0);
+  let left = null, invested = txInv, commits = 0;
+  if (withLeft) {
+    try {
+      const T = budget.today(s, s.txs, current ? now : new Date(range.end - 864e5));
+      if (T && !T.pending) { left = T.monthRemaining; invested = T.plan.investments + varInv; commits = T.plan.commitments + T.plan.commitmentsMonthly; }
+    } catch { /* نتجاهل */ }
+  }
+  let paidMine = 0, backToMe = 0;
+  for (const d of s.debts || []) for (const p of d.payments || []) if (inR(p.date)) { if (d.direction === 'borrowed') paidMine += +p.amount || 0; else backToMe += +p.amount || 0; }
+  const rows = [
+    left != null ? [current ? '🪙 متبقي' : (left >= 0 ? '🪙 وفّرت' : '🪙 تجاوزت'), Math.abs(left), left >= 0 ? 'good' : 'bad'] : null,
+    invested > 0 ? ['📈 استثمرت', invested, ''] : null,
+    commits > 0 ? ['📌 سددت التزامات', commits, ''] : null,
+    paidMine > 0 ? ['🤝 سددت اللي عليك', paidMine, ''] : null,
+    backToMe > 0 ? ['✅ تم سداد اللي لك', backToMe, 'good'] : null,
+  ].filter(Boolean);
+  if (!rows.length) return '';
+  return `<div class="card"><h2>الخلاصة</h2>${rows.map(([n, v, c]) => `<div class="kv"><span>${n}</span><span class="${c}">${money(v, 0)} ر.س</span></div>`).join('')}</div>`;
+}
+
 function reportSummary(R, salary, daily, hasBudget) {
   if (!R.total) return '<div class="empty"><div class="big">📭</div>ما فيه صرف بهذي الفترة</div>';
   const saved = salary - R.total;
@@ -765,7 +794,7 @@ function reportSummary(R, salary, daily, hasBudget) {
         <div><b>${R.noSpendDays}</b><span>يوم بدون صرف</span></div>
         ${R.daysOver != null ? `<div><b class="${R.daysOver ? 'bad' : 'good'}">${R.daysOver}</b><span>يوم تجاوزت الحد</span></div>` : ''}
       </div></div>
-    ${invReport(R.range)}
+    ${achievementsCard(R.range, hasBudget)}
     <div class="card highlight-cards">
       ${R.topDay ? `<div><span class="muted small">🔥 أكثر يوم صرفت فيه</span><b>${dateFmt.format(R.topDay.date)}</b>
         <span>${money(R.topDay.total, 0)} ر.س · <span class="num">${fmt(R.topDay.pct)}%</span> من الدورة</span></div>` : ''}
