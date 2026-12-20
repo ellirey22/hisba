@@ -275,8 +275,16 @@ export function today(state, txs, now = new Date()) {
   }
   p.unplanned = unplanned;
   const idx = Math.min(Math.floor((midnight(now) - p.start) / DAY), n - 1);
-  const spentBefore = perDay.slice(0, idx).reduce((a, x) => a + x, 0);
-  const carry = p.rollover ? p.daily * idx - spentBefore : 0;
+  // الترحيل اختياري: كل يوم تقرر ترحّل فائض أمس أو لا (ما تقرره = يترحّل). العجز يترحّل دايماً.
+  const dec = state.settings.budget.carry || {};
+  const dayKey = (i) => { const d = new Date(p.start.getTime() + i * DAY); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  let carry = 0, leftYesterday = 0;
+  for (let i = 1; i <= idx; i++) {
+    leftYesterday = p.daily + carry - perDay[i - 1];
+    carry = !p.rollover || (leftYesterday > 0 && dec[dayKey(i)] === false) ? 0 : leftYesterday;
+  }
+  const todayKey = dayKey(idx);
+  const pendingCarry = p.rollover && idx >= 1 && leftYesterday > 0.5 && dec[todayKey] === undefined ? leftYesterday : 0;
   const allowance = p.daily + carry;
   const spentToday = perDay[idx];
   const dailySpent = perDay.reduce((a, x) => a + x, 0);
@@ -284,7 +292,7 @@ export function today(state, txs, now = new Date()) {
   // المتبقي من الدورة: ناقص كل المصاريف فيها (اليومية + من ميزانية الشهر)، والحد اليومي نفسه ما يتغير
   const dailyLeft = p.daily * n - dailySpent - monthlySpent - p.commitmentsMonthly;
   return {
-    plan: p, idx, perDay, carry, allowance, spentToday, remainingToday: allowance - spentToday,
+    plan: p, idx, perDay, carry, pendingCarry, todayKey, allowance, spentToday, remainingToday: allowance - spentToday,
     over: spentToday > allowance, dailySpent, monthlySpent, commitmentPaid, total,
     // المتبقي من الشهر: الراتب ناقص الالتزامات والادخار والمصاريف كلها (اليومية + من ميزانية الشهر)
     monthRemaining: p.salary - p.commitments - p.commitmentsMonthly - p.savings - dailySpent - monthlySpent - (p.unplanned || 0),

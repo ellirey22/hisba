@@ -225,3 +225,14 @@ t('التزام «من الشهر بس» ينقص المتبقي بدون ما �
   assert.ok(Math.abs(r.dailyLeft - (r.plan.daily * 30 - 159.54)) < 0.01);
   assert.ok(Math.abs(r.monthRemaining - (10000 - 159.54)) < 0.01);
 });
+t('ترحيل اختياري: يسأل عن فائض أمس، ولو رفضت يرجع الحد الطبيعي', () => {
+  const st = base({ savings: 0 });
+  const d = D('2026-10-28T10:00');
+  const a = today(st, [{ type: 'purchase', amount: 100, date: '2026-10-27T12:00:00', merchant: 'X' }], d);
+  assert.ok(a.pendingCarry > 0, 'pending ' + a.pendingCarry); assert.ok(a.carry > 0);
+  st.settings.budget.carry = { [a.todayKey]: false };
+  const b = today(st, [{ type: 'purchase', amount: 100, date: '2026-10-27T12:00:00', merchant: 'X' }], d);
+  assert.equal(b.carry, 0); assert.equal(b.pendingCarry, 0);
+  st.settings.budget.carry = { [a.todayKey]: true };
+  assert.ok(today(st, [{ type: 'purchase', amount: 100, date: '2026-10-27T12:00:00', merchant: 'X' }], d).carry > 0);
+});

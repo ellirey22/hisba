@@ -210,6 +210,10 @@ export function nextPayday(payday, now = new Date()) {
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   return +today <= +cur.start ? cur.start : cycleFor(now, payday, 1).start;
 }
+/** قرار ترحيل فائض أمس ليوم معيّن (true ترحّل، false تجاهل) */
+export function setCarry(dayKey, on) {
+  const b = state.settings.budget; b.carry = { ...(b.carry || {}), [dayKey]: !!on }; save();
+}
 export function updateBudget(patch) {
   const b = { ...state.settings.budget, ...patch };
   delete b.monthlyBudget;

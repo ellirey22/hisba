@@ -1284,7 +1284,7 @@ function renderSettings() {
       <label class="field">حد يومي ثابت<input type="text" data-num inputmode="decimal" id="b-daily" value="${B.dailyOverride || ''}" placeholder="${TD ? fmt(TD.plan.autoDaily, 0) : 'تلقائي'}"></label>
     </div>
     ${nextPay ? `<p class="small muted" style="margin:-4px 0 6px">الراتب الجاي: <b>${dateFmt.format(nextPay)}</b></p>` : ''}
-    <label class="switch"><input type="checkbox" id="b-roll" ${B.rollover !== false ? 'checked' : ''}> ترحيل الفائض لليوم الجاي</label>
+    <label class="switch"><input type="checkbox" id="b-roll" ${B.rollover !== false ? 'checked' : ''}> ترحيل الفائض (يسألك كل يوم إذا تبي ترحّل)</label>
     ${P ? `<div class="plan small">
       <div class="kv"><span>الراتب</span><span>${money(P.salary, 0)}</span></div>
       <div class="kv"><span>− الالتزامات المسدّدة</span><span>${money(P.commitments, 0)}</span></div>
@@ -1401,6 +1401,23 @@ refreshRates(store.getState, store.updateSettings);
 ingestFromURL();
 maybeArchive();
 render();
+// كل ما تدخل التطبيق بيوم جديد: يسألك إذا تبي ترحّل المتبقي من أمس
+function maybeAskCarry() {
+  const s = store.getState();
+  if (!(s.settings.budget.salary > 0) || !$('#sheet').hidden) return;
+  const T = budget.today(s, s.txs);
+  if (!T || T.pending || !(T.pendingCarry > 0.5) || ui.carryAsked === T.todayKey) return;
+  ui.carryAsked = T.todayKey;
+  openSheet(`<h3>باقي لك من أمس ${money(T.pendingCarry, 0)} ر.س</h3>
+    <p class="muted small">ترحّله لحدك اليوم؟ لو لا، يرجع حدك الطبيعي.</p>
+    <button class="btn primary block" id="cy-yes">رحّل</button>
+    <button class="btn block" id="cy-no">لا، ما أرحّل</button>`, (p) => {
+    $('#cy-yes', p).onclick = () => { store.setCarry(T.todayKey, true); closeSheet(); toast('✅ انرحّل لحدك اليوم'); };
+    $('#cy-no', p).onclick = () => { store.setCarry(T.todayKey, false); closeSheet(); toast('تمام، حدك اليوم بدون ترحيل'); };
+  });
+}
+setTimeout(maybeAskCarry, 600);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(maybeAskCarry, 400); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 
 let sy = 0, sRaf = 0;
