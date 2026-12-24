@@ -46,18 +46,19 @@ const base = (extra = {}) => ({
   bucketRules: {},
 });
 // الدورة ٢٧ أكتوبر – ٢٥ نوفمبر = ٣٠ يوم ← (10000-2700-1000)/30 (ما فيه ميزانية مشتريات شهرية)
-t('الحد اليومي التلقائي والترحيل', () => {
+t('الحد اليومي يتكيّف مع الصرف، والفاتورة الشهرية تنزّل حد باقي الأيام', () => {
   const st = base();
   const txs = [
-    { type: 'purchase', amount: 100, date: '2026-10-27T12:00:00', merchant: 'KUDU', category: 'restaurants' }, // يوم ١: وفّر 70.97
+    { type: 'purchase', amount: 100, date: '2026-10-27T12:00:00', merchant: 'KUDU', category: 'restaurants' }, // يوم ١: وفّر ٢٠٠
     { type: 'purchase', amount: 300, date: '2026-10-28T12:00:00', merchant: 'IKEA', category: 'shopping', bucket: 'monthly' }, // شهري
     { type: 'purchase', amount: 50, date: '2026-10-29T12:00:00', merchant: 'KUDU', category: 'restaurants' },
   ];
   const r = today(st, txs, D('2026-10-29T18:00'));
   assert.equal(r.plan.days, 30);
-  assert.ok(Math.abs(r.plan.daily - 9000 / 30) < 0.01); // الفواتير ما تنقص الحد اليومي
-  assert.ok(Math.abs(r.carry - (2 * 9000 / 30 - 100)) < 0.01, 'carry ' + r.carry);
-  assert.ok(Math.abs(r.remainingToday - (3 * 9000 / 30 - 150)) < 0.01);
+  assert.ok(Math.abs(r.plan.daily - 9000 / 30) < 0.01, 'الأساس ثابت');
+  // يوم٠: 9000/30=300، باقي 200 (يترحّل) ← المجمّع 8900 | يوم١: 8900/29 | صرف شهري ٣٠٠ ← 8600 | يوم٢: 8600/28
+  assert.ok(Math.abs(r.limit - 8600 / 28) < 0.01, 'limit ' + r.limit);
+  assert.ok(Math.abs(r.remainingToday - (8600 / 28 - 50)) < 0.01);
   assert.equal(r.monthlySpent, 300);
 });
 t('بدون ترحيل', () => {

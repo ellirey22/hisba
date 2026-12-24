@@ -670,7 +670,7 @@ function todayCard() {
     const i = r.idx - k;
     week.push({ v: i >= 0 ? r.perDay[i] : 0, d: new Date(p.start.getTime() + i * 864e5), today: k === 0 });
   }
-  const max = Math.max(...week.map((w) => w.v), p.daily * 1.2, 1);
+  const max = Math.max(...week.map((w) => w.v), r.limit * 1.2, 1);
   const capAlerts = (s.investments || []).filter((i) => i.variable && i.cap > 0).map((i) => { const c = capStatus(i);
     return c.pct >= 80 ? `<div class="alert">${c.left < 0 ? `🚨 تجاوزت سقف «${esc(i.name)}» بـ ${money(-c.left, 0)} ر.س` : `⚠️ «${esc(i.name)}»: باقي ${money(c.left, 0)} من سقف ${money(c.cap, 0)}`}</div>` : ''; }).join('');
   const od = budget.debtSummary(s.debts).overdue;
@@ -679,11 +679,11 @@ function todayCard() {
       <div class="hc-amt">${money(Math.abs(r.remainingToday), 0)} <small>ر.س</small></div></div>
       <div class="ring" style="--p:${pct}"><span class="num">${fmt(pct)}%</span></div></div>
     <div class="hc-meta" style="margin-top:6px"><span>صرفت ${money(r.spentToday, 0)}</span>
-      <span>الحد ${money(p.daily, 0)}${p.rollover && Math.abs(r.carry) >= 1 ? ` ${r.carry > 0 ? '+' : '−'} ${money(Math.abs(r.carry), 0)} مرحّل` : ''}</span></div>
+      <span>الحد ${money(r.limit, 0)}</span></div>
     ${capAlerts}
     ${od.length ? `<div class="alert">🤝 ${od.length === 1 ? 'دين متأخر' : `${od.length} ديون متأخرة`}: ${od.map((d) => esc(d.person)).join('، ')}</div>` : ''}
-    <div class="wk">${week.map((w, k) => `<i style="height:${Math.max((w.v / max) * 100, 4)}%;--i:${k}" class="${w.today ? 'on' : ''} ${w.v > p.daily ? 'over' : ''}"></i>`).join('')}
-      <span class="wk-line" style="bottom:${(p.daily / max) * 100}%"></span></div>
+    <div class="wk">${week.map((w, k) => `<i style="height:${Math.max((w.v / max) * 100, 4)}%;--i:${k}" class="${w.today ? 'on' : ''} ${w.v > r.limit ? 'over' : ''}"></i>`).join('')}
+      <span class="wk-line" style="bottom:${(r.limit / max) * 100}%"></span></div>
     <div class="wk-l">${week.map((w) => `<span class="${w.today ? 'on' : ''}">${w.today ? 'اليوم' : dayShort.format(w.d)}</span>`).join('')}</div>
     <div class="hc-stats"><div><b>${daysToSalary}</b><span>يوم للراتب</span></div><div><b>${money(r.dailyLeft, 0)}</b><span>متبقي من الدورة</span></div>
       <div><b>${money(r.suggestedDaily, 0)}</b><span>حدك الواقعي</span></div></div></div>`;
@@ -810,7 +810,7 @@ function reportSummary(R, salary, daily, hasBudget) {
   return `
     <div class="card hero"><div class="muted small">إجمالي الصرف</div>
       <div class="total">${money(R.total, 0)} <small>ر.س</small></div>
-      ${hasBudget ? `<div class="small muted"><span class="num m">${fmt((R.total / salary) * 100)}%</span> من الراتب · ${saved >= 0 ? `تبقّى <b class="good">${money(saved, 0)}</b>` : `تجاوزت الراتب بـ <b class="bad">${money(-saved, 0)}</b>`} ر.س</div>
+      ${hasBudget ? `<div class="small muted"><span class="num m">${fmt((R.total / salary) * 100)}%</span> من الراتب</div>
       ${pctBar((R.total / salary) * 100, saved >= 0 ? 'var(--primary)' : 'var(--danger)')}` : ''}
       <div class="stats small">
         <div><b>${money(R.avgPerDay, 0)}</b><span>متوسط يومي</span></div>

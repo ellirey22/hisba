@@ -241,6 +241,7 @@ export function today(state, txs, now = new Date()) {
   const rates = state.settings.rates;
   const n = p.days;
   const perDay = new Array(n).fill(0);
+  const monthlyPerDay = new Array(n).fill(0);
   let monthlySpent = 0, commitmentPaid = 0, total = 0, unplannedC = 0;
   for (const t of txs) {
     if (!counts(t)) continue;
@@ -253,7 +254,7 @@ export function today(state, txs, now = new Date()) {
     const linked = matchCommitment(t, state.commitments);
     if (linked && bk !== 'daily') { commitmentPaid += v; continue; }
     if (bk === 'daily') perDay[Math.floor((midnight(d) - p.start) / DAY)] += v;
-    else if (bk === 'monthly') monthlySpent += v;
+    else if (bk === 'monthly') { monthlySpent += v; monthlyPerDay[Math.floor((midnight(d) - p.start) / DAY)] += v; }
     else {
       commitmentPaid += v;
       // سداد التزام ما هو ضمن الخطة (قسط قديم، دفعة أخيرة…) ينقص من الحد اليومي
@@ -278,25 +279,41 @@ export function today(state, txs, now = new Date()) {
   // الترحيل اختياري: كل يوم تقرر ترحّل فائض أمس أو لا (ما تقرره = يترحّل). العجز يترحّل دايماً.
   const dec = state.settings.budget.carry || {};
   const dayKey = (i) => { const d = new Date(p.start.getTime() + i * DAY); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-  let carry = 0, leftYesterday = 0;
-  for (let i = 1; i <= idx; i++) {
-    leftYesterday = p.daily + carry - perDay[i - 1];
-    carry = !p.rollover || (leftYesterday > 0 && dec[dayKey(i)] === false) ? 0 : leftYesterday;
+  // الحد اليومي يتكيّف: المتبقي من ميزانية الدورة (بعد مصاريف الشهر والعجز) ÷ الأيام الباقية.
+  // فايض أمس يتوزّع على باقي الأيام لو رحّلته، ولو رفضت (أو الترحيل مطفي) ينشال من الحساب.
+  let limit = p.daily, carry = 0, leftYesterday = 0;
+  if (!p.manualDaily) {
+    let pool = p.forDaily - p.commitmentsMonthly;
+    // لو الحسبة بدأت وسط الدورة: نوزّع المتبقي على الأيام من يوم البداية
+    const i0 = st && st > p.start ? Math.min(Math.floor((midnight(st) - p.start) / DAY), idx) : 0;
+    for (let i = i0; i <= idx; i++) {
+      limit = Math.max(pool / (n - i), 0);
+      if (i === idx) break;
+      leftYesterday = limit - perDay[i];
+      const forfeit = leftYesterday > 0 && (!p.rollover || dec[dayKey(i + 1)] === false) ? leftYesterday : 0;
+      pool -= perDay[i] + monthlyPerDay[i] + forfeit;
+    }
+    carry = limit - p.daily;
+  } else {
+    for (let i = 1; i <= idx; i++) {
+      leftYesterday = p.daily + carry - perDay[i - 1];
+      carry = !p.rollover || (leftYesterday > 0 && dec[dayKey(i)] === false) ? 0 : leftYesterday;
+    }
   }
   const todayKey = dayKey(idx);
   const pendingCarry = p.rollover && idx >= 1 && leftYesterday > 0.5 && dec[todayKey] === undefined ? leftYesterday : 0;
-  const allowance = p.daily + carry;
+  const allowance = p.manualDaily ? p.daily + carry : limit;
   const spentToday = perDay[idx];
   const dailySpent = perDay.reduce((a, x) => a + x, 0);
   const daysLeft = n - idx; // مع اليوم
   // المتبقي من الدورة: ناقص كل المصاريف فيها (اليومية + من ميزانية الشهر)، والحد اليومي نفسه ما يتغير
   const dailyLeft = p.daily * n - dailySpent - monthlySpent - p.commitmentsMonthly;
   return {
-    plan: p, idx, perDay, carry, pendingCarry, todayKey, allowance, spentToday, remainingToday: allowance - spentToday,
+    plan: p, idx, perDay, carry, limit: p.manualDaily ? p.daily : limit, pendingCarry, todayKey, allowance, spentToday, remainingToday: allowance - spentToday,
     over: spentToday > allowance, dailySpent, monthlySpent, commitmentPaid, total,
     // المتبقي من الشهر: الراتب ناقص الالتزامات والادخار والمصاريف كلها (اليومية + من ميزانية الشهر)
     monthRemaining: p.salary - p.commitments - p.commitmentsMonthly - p.savings - dailySpent - monthlySpent - (p.unplanned || 0),
-    daysLeft, dailyLeft, suggestedDaily: Math.max((dailyLeft + spentToday) / daysLeft, 0),
+    daysLeft, dailyLeft, suggestedDaily: p.manualDaily ? Math.max((dailyLeft + spentToday) / daysLeft, 0) : limit,
     leftOfSalary: p.salary - total,
     daysOver: perDay.slice(0, idx + 1).filter((x) => x > p.daily).length,
   };
