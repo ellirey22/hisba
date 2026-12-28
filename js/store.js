@@ -91,7 +91,7 @@ export function addMessage(text, { sender = '', receivedAt, persist = true } = {
   if (plan) { // كل طلب مقسّم = التزام مستقل: أول دفعة اندفعت الحين، والباقي بعدها
     const d = new Date(tx.date);
     const c = { id: uid(), kind: 'installment', name: plan.provider ? `${plan.provider} · ${tx.merchant || 'طلب'}` : (tx.merchant || 'طلب مقسّم'), amount: tx.amount, day: d.getDate(), provider: plan.provider,
-      keyword: '', approx: false, total: plan.count, startDate: ymd(d), manualPaid: 1, auto: true, monthlyOnly: true, orderTotal: plan.total };
+      keyword: '', approx: false, total: plan.count, startDate: ymd(d), manualPaid: 1, initPaid: 1, auto: true, monthlyOnly: true, orderTotal: plan.total };
     state.commitments.push(c);
     tx.commitmentId = c.id; tx.bucket = 'commitment';
     state.txs.push(tx); registerCard(tx); if (persist) save();
@@ -397,24 +397,32 @@ export function updateInstallment(commitmentId, { provider, name, total, paid })
   if (provider != null) c.provider = provider;
   if (name) c.name = name;
   if (total >= 1) c.total = total;
-  if (paid >= 0) c.manualPaid = Math.min(paid, c.total);
+  if (paid >= 0) { c.initPaid = Math.min(paid, c.total); }
+  recomputePaid(c);
   save();
+}
+/** المسدّد من الأقساط = الأكبر بين اللي سُدّد عند الإنشاء وأقساط الدورات اللي علّمتها «تم» (قسط كل دورة مرة وحدة) */
+function recomputePaid(c) {
+  if (!(c.total > 0 && c.startDate && (c.kind === 'installment' || c.kind === 'loan'))) return false;
+  const payday = state.settings.budget.payday || 27;
+  let m = c.initPaid || 0;
+  for (const [key, on] of Object.entries(c.paid || {})) {
+    if (!on || !/^\d{4}-\d{2}$/.test(key)) continue;
+    const k = installmentIndexInRange(c, cycleFor(new Date(+key.slice(0, 4), +key.slice(5, 7) - 1, payday), payday));
+    if (k >= 0) m = Math.max(m, k + 1);
+  }
+  m = Math.min(m, c.total);
+  const changed = (c.manualPaid || 0) !== m; c.manualPaid = m; return changed;
+}
+/** يصلّح عدّاد الأقساط من العلامات المحفوظة (لو كان مزدوج من نسخة قديمة) */
+export function healInstallments() {
+  let any = false; for (const c of state.commitments) if (recomputePaid(c)) any = true;
+  if (any) save();
 }
 export function toggleCommitmentPaid(id, key, now = new Date()) {
   const c = state.commitments.find((x) => x.id === id); if (!c) return;
-  const on = !c.paid?.[key];
   c.paid = flip(c.paid, key);
-  if (c.total > 0 && c.startDate && (c.kind === 'installment' || c.kind === 'loan')) {
-    const byDate = commitmentStatus({ ...c, manualPaid: 0 }, now).paid ?? 0;
-    const payday = state.settings.budget.payday || 27;
-    const cyc = cycleFor(new Date(+key.slice(0, 4), +key.slice(5, 7) - 1, payday), payday);
-    const k = installmentIndexInRange(c, cyc);
-    if (k >= 0) { // علامة هالدورة = القسط اللي موعده فيها: يُحسب مرة وحدة، سواء سددته قبل موعده أو بعده
-      c.manualPaid = on ? Math.min(c.total, Math.max(c.manualPaid || 0, k + 1)) : Math.max(byDate, Math.min(c.manualPaid || 0, k));
-    } else {
-      c.manualPaid = on ? Math.min(c.total, Math.max(byDate, c.manualPaid || 0) + 1) : Math.max(byDate, (c.manualPaid || 0) - 1);
-    }
-  }
+  recomputePaid(c);
   save();
 }
 export function toggleInvestmentDone(id, key) { const i = state.investments.find((x) => x.id === id); if (i) { i.done = flip(i.done, key); save(); } }

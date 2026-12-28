@@ -16,7 +16,7 @@ const moneyFmt = new Intl.NumberFormat('ar-SA-u-nu-latn', { maximumFractionDigit
 const money = (n, d = 2) => `<span class="num m">${d === 0 ? moneyFmt.format(Math.round(n * 100) / 100) : fmt(n, d)}</span>`;
 const CUR_AR = { SAR: 'ر.س', USD: '$', EUR: '€', GBP: '£', AED: 'د.إ' };
 const curLabel = (c) => CUR_AR[c] || c;
-const BUILD = 63;
+const BUILD = 64;
 const BASE_URL = location.origin + location.pathname.replace(/index\.html$/, '');
 
 const ui = { tab: 'home', period: 'cycle', offset: 0, card: 'all', q: '', catFilter: 'all', rTab: 'summary', rPeriod: 'month', rOffset: 0, openCat: null, acc: {}, allCats: false };
@@ -1402,6 +1402,7 @@ applyAppearance(); updateHeader();
 setInterval(updateHeader, 60000);
 refreshRates(store.getState, store.updateSettings);
 ingestFromURL();
+store.healInstallments();
 maybeArchive();
 render();
 // كل ما تدخل التطبيق بيوم جديد: يسألك إذا تبي ترحّل المتبقي من أمس

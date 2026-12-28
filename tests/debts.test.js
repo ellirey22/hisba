@@ -151,3 +151,9 @@ t('رسالة «دفعة مقسمة إلى 4» بدون اسم الجهة: ال�
   const st = commitmentStatus(c);
   assert.equal(st.paid, 1); assert.equal(st.remaining, 3);
 });
+t('تصليح عدّاد الأقساط المزدوج من العلامات المحفوظة', () => {
+  const c = store.saveCommitment({ kind: 'loan', name: 'STC-heal', amount: 1470.9, day: 27, total: 6, startDate: '2026-09-27', keyword: 'stc-heal-x', paid: { '2026-11': true, '2026-12': true }, manualPaid: 5 });
+  store.healInstallments();
+  assert.equal(S().commitments.find((x) => x.id === c.id).manualPaid, 4);
+  assert.equal(commitmentStatus(S().commitments.find((x) => x.id === c.id), new Date('2026-12-28T12:00')).remaining, 2);
+});
