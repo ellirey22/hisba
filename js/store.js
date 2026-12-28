@@ -1,7 +1,7 @@
 // تخزين محلي بالكامل على الجهاز (localStorage) — ما فيه أي خادم ولا حساب
 import { categorize, normalizeMerchant } from './categories.js';
 import { parseSMS } from './parser.js';
-import { matchCommitment, matchInvestment, commitmentSignature, cycleFor, commitmentStatus } from './budget.js';
+import { matchCommitment, matchInvestment, commitmentSignature, cycleFor, commitmentStatus, installmentIndexInRange } from './budget.js';
 import { DEFAULT_RATES } from './rates.js';
 
 const KEY = 'hisba.v1';
@@ -400,14 +400,20 @@ export function updateInstallment(commitmentId, { provider, name, total, paid })
   if (paid >= 0) c.manualPaid = Math.min(paid, c.total);
   save();
 }
-export function toggleCommitmentPaid(id, key) {
+export function toggleCommitmentPaid(id, key, now = new Date()) {
   const c = state.commitments.find((x) => x.id === id); if (!c) return;
   const on = !c.paid?.[key];
   c.paid = flip(c.paid, key);
   if (c.total > 0 && c.startDate && (c.kind === 'installment' || c.kind === 'loan')) {
-    const st = commitmentStatus({ ...c, manualPaid: 0 });
-    const byDate = st.paid ?? 0;
-    c.manualPaid = on ? Math.min(c.total, Math.max(byDate, c.manualPaid || 0) + 1) : Math.max(byDate, (c.manualPaid || 0) - 1);
+    const byDate = commitmentStatus({ ...c, manualPaid: 0 }, now).paid ?? 0;
+    const payday = state.settings.budget.payday || 27;
+    const cyc = cycleFor(new Date(+key.slice(0, 4), +key.slice(5, 7) - 1, payday), payday);
+    const k = installmentIndexInRange(c, cyc);
+    if (k >= 0) { // علامة هالدورة = القسط اللي موعده فيها: يُحسب مرة وحدة، سواء سددته قبل موعده أو بعده
+      c.manualPaid = on ? Math.min(c.total, Math.max(c.manualPaid || 0, k + 1)) : Math.max(byDate, Math.min(c.manualPaid || 0, k));
+    } else {
+      c.manualPaid = on ? Math.min(c.total, Math.max(byDate, c.manualPaid || 0) + 1) : Math.max(byDate, (c.manualPaid || 0) - 1);
+    }
   }
   save();
 }

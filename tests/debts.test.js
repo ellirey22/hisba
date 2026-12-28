@@ -121,14 +121,22 @@ t('دفعة تابي جديدة تنضاف للالتزامات تلقائياً
   assert.equal(S().commitments.length, before + 1, 'ما ينضاف التزام ثاني');
   assert.equal(b.tx.commitmentId, c.id);
 });
-t('سداد قسط مبكر يزيد المسدّد ويقلّل الباقي، والآخر يخلّص الالتزام', () => {
-  const c = store.saveCommitment({ kind: 'installment', name: 'تمارا-اختبار', amount: 100, day: 1, total: 3, startDate: '2026-11-01', keyword: 'tmarat-test' });
-  const before = commitmentStatus(S().commitments.find((x) => x.id === c.id));
-  store.toggleCommitmentPaid(c.id, '2026-11');
-  const mid = commitmentStatus(S().commitments.find((x) => x.id === c.id));
-  assert.equal(mid.remaining, before.remaining - 1);
-  store.toggleCommitmentPaid(c.id, '2026-11');
-  assert.equal(commitmentStatus(S().commitments.find((x) => x.id === c.id)).remaining, before.remaining);
+t('تمويل STC (٦ أقساط من ٢٧ سبتمبر): علامة الدورة تحسب القسط مرة وحدة، قبل موعده أو بعده', () => {
+  const c = store.saveCommitment({ kind: 'loan', name: 'STC-اختبار', amount: 1470.9, day: 27, total: 6, startDate: '2026-09-27', keyword: 'stc-test-x' });
+  const st = (now) => commitmentStatus(S().commitments.find((x) => x.id === c.id), new Date(now));
+  // بعد موعد قسط ديسمبر: المسدّد ٤ والباقي ٢، وعلامة دورة ديسمبر ما تضيف قسط زيادة
+  assert.equal(st('2026-12-28T12:00').remaining, 2);
+  store.toggleCommitmentPaid(c.id, '2026-12', new Date('2026-12-28T12:00'));
+  assert.equal(st('2026-12-28T12:00').remaining, 2); assert.equal(st('2026-12-28T12:00').next.toISOString().slice(0, 10), '2027-01-27');
+  store.toggleCommitmentPaid(c.id, '2026-12', new Date('2026-12-28T12:00'));
+  assert.equal(st('2026-12-28T12:00').remaining, 2);
+  // سداد مبكر: ٢٤ نوفمبر قبل موعد ٢٧ نوفمبر ← يحسب مسدّد، وما ينعد مرتين لما يجي الموعد
+  const c2 = store.saveCommitment({ kind: 'loan', name: 'STC2-اختبار', amount: 100, day: 27, total: 6, startDate: '2026-09-27', keyword: 'stc-test-y' });
+  const st2 = (now) => commitmentStatus(S().commitments.find((x) => x.id === c2.id), new Date(now));
+  assert.equal(st2('2026-11-24T12:00').remaining, 4);
+  store.toggleCommitmentPaid(c2.id, '2026-11', new Date('2026-11-24T12:00'));
+  assert.equal(st2('2026-11-24T12:00').remaining, 3);
+  assert.equal(st2('2026-11-28T12:00').remaining, 3);
 });
 t('رسالة «دفعة مقسمة إلى 4» بدون اسم الجهة: التزام جديد ويسأل عن الجهة، دفعة أولى مسدّدة، وباقي ثلاث', () => {
   const msg = 'تأكيد دفعة مقسمة إلى 4\nالمتجر: rainestore.com\nالطلب: 638.16 SAR\nالتاريخ: 14/01/2027';

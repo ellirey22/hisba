@@ -127,6 +127,17 @@ export function commitmentStatus(c, now = new Date()) {
   return { active: remaining > 0, next: nextDue, paid, remaining, remainingAmount: remaining * c.amount, endDate: last };
 }
 
+/** رقم القسط اللي موعده داخل هالدورة (أو -1) — علامة صح الدورة تخص هذا القسط */
+export function installmentIndexInRange(c, range) {
+  if (!(c.total > 0) || !c.startDate) return -1;
+  const s = new Date(c.startDate);
+  for (let i = 0; i < c.total; i++) {
+    const due = new Date(s.getFullYear(), s.getMonth() + i, Math.min(s.getDate(), dim(s.getFullYear(), s.getMonth() + i)));
+    if (due >= range.start && due < range.end) return i;
+  }
+  return -1;
+}
+
 export function commitmentsTotal(commitments = [], now = new Date()) {
   return commitments.filter((c) => commitmentStatus(c, now).active).reduce((a, c) => a + (+c.amount || 0), 0);
 }
