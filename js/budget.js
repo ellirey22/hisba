@@ -294,7 +294,7 @@ export function today(state, txs, now = new Date()) {
   // فايض أمس يتوزّع على باقي الأيام لو رحّلته، ولو رفضت (أو الترحيل مطفي) ينشال من الحساب.
   let limit = p.daily, carry = 0, leftYesterday = 0;
   if (!p.manualDaily) {
-    let pool = p.forDaily - p.commitmentsMonthly;
+    let pool = p.forDaily; // الالتزام «من الشهر بس» ما يدخل هنا: ما يلمس الحد اليومي
     // لو الحسبة بدأت وسط الدورة: نوزّع المتبقي على الأيام من يوم البداية
     const i0 = st && st > p.start ? Math.min(Math.floor((midnight(st) - p.start) / DAY), idx) : 0;
     for (let i = i0; i <= idx; i++) {
