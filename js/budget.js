@@ -216,26 +216,29 @@ export function plan(state, now = new Date(), allTxs = state.txs || []) {
   // الالتزامات والمحافظ تنخصم من الميزانية لما تأكّد سدادها فقط (علامة صح أو عملية مربوطة)
   const rates = state.settings.rates;
   const txs = tracked(state, allTxs).filter((t) => { const d = new Date(t.date); return d >= cyc.start && d < cyc.end && !t.excluded; });
-  let commitments = 0, commitmentsMonthly = 0;
+  // المسدّد (للمتبقي) والمخطّط (للحد اليومي): الحد يُحسب بعد خصم كل الالتزامات والمحافظ المتوقعة أو المسدّدة (الأكبر)
+  let commitments = 0, commitmentsMonthly = 0, commitmentsLimit = 0;
   for (const c of state.commitments || []) {
     const got = txs.filter((t) => matchCommitment(t, state.commitments)?.id === c.id).reduce((a, t) => a + sar(t, rates), 0);
     const v = got > 0 ? got : c.paid?.[key] ? +c.amount || 0 : 0;
+    const planned = commitmentStatus(c, now).active ? +c.amount || 0 : 0;
     // التزام «من الشهر بس»: ينقص المتبقي من الشهر ولا يلمس الحد اليومي
-    if (c.monthlyOnly) commitmentsMonthly += v; else commitments += v;
+    if (c.monthlyOnly) commitmentsMonthly += v; else { commitments += v; commitmentsLimit += Math.max(planned, v); }
   }
   const gotInv = investedInRange(state.investments, txs, cyc, rates);
-  let investments = 0;
+  let investments = 0, investmentsLimit = 0;
   for (const i of state.investments || []) {
     if (i.variable) continue;
-    investments += gotInv[i.id] > 0 ? gotInv[i.id] : i.done?.[key] ? investAmount(i, key) : 0;
+    const pl = investAmount(i, key), v = gotInv[i.id] > 0 ? gotInv[i.id] : i.done?.[key] ? pl : 0;
+    investments += v; investmentsLimit += Math.max(pl, v);
   }
   const extraSavings = +b.savings || 0;
   const savings = extraSavings + investments;
   const monthlyBudget = 0; // ما فيه ميزانية شهرية للمشتريات: التطبيق يفهم عاداتك من التقارير
-  const forDaily = b.salary - commitments - savings - monthlyBudget;
+  const forDaily = b.salary - commitmentsLimit - extraSavings - investmentsLimit - monthlyBudget;
   const autoDaily = Math.max(forDaily / cyc.days, 0);
   const daily = b.dailyOverride > 0 ? +b.dailyOverride : autoDaily;
-  return { ...cyc, key, salary: +b.salary, commitmentsPlanned, investmentsPlanned: investmentsPlannedTotal, commitments, commitmentsMonthly, savings, extraSavings, investments, monthlyBudget, forDaily, autoDaily, daily,
+  return { ...cyc, key, salary: +b.salary, commitmentsPlanned, investmentsPlanned: investmentsPlannedTotal, commitments, commitmentsMonthly, commitmentsLimit, investmentsLimit, savings, extraSavings, investments, monthlyBudget, forDaily, autoDaily, daily,
     manualDaily: b.dailyOverride > 0, rollover: b.rollover !== false };
 }
 
@@ -318,7 +321,7 @@ export function today(state, txs, now = new Date()) {
   const dailySpent = perDay.reduce((a, x) => a + x, 0);
   const daysLeft = n - idx; // مع اليوم
   // المتبقي من الدورة: ناقص كل المصاريف فيها (اليومية + من ميزانية الشهر)، والحد اليومي نفسه ما يتغير
-  const dailyLeft = p.daily * n - dailySpent - monthlySpent - p.commitmentsMonthly;
+  const dailyLeft = p.salary - p.commitments - p.commitmentsMonthly - p.savings - dailySpent - monthlySpent - (p.unplanned || 0);
   return {
     plan: p, idx, perDay, carry, limit: p.manualDaily ? p.daily : limit, pendingCarry, todayKey, allowance, spentToday, remainingToday: allowance - spentToday,
     over: spentToday > allowance, dailySpent, monthlySpent, commitmentPaid, total,

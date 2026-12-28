@@ -1287,12 +1287,11 @@ function renderSettings() {
     <label class="switch"><input type="checkbox" id="b-roll" ${B.rollover !== false ? 'checked' : ''}> ترحيل الفائض (يسألك كل يوم إذا تبي ترحّل)</label>
     ${P ? `<div class="plan small">
       <div class="kv"><span>الراتب</span><span>${money(P.salary, 0)}</span></div>
-      <div class="kv"><span>− الالتزامات المسدّدة</span><span>${money(P.commitments, 0)}</span></div>
-      ${P.commitmentsMonthly ? `<div class="kv"><span>− مسدّد من الشهر بس</span><span>${money(P.commitmentsMonthly, 0)}</span></div>` : ''}
-      ${P.investments || P.investmentsPlanned ? `<div class="kv"><span>− الاستثمار المحوَّل</span><span>${money(P.investments, 0)}</span></div>` : ''}
+      <div class="kv"><span>− الالتزامات الشهرية</span><span>${money(P.commitmentsLimit, 0)}</span></div>
+      ${P.investmentsLimit ? `<div class="kv"><span>− الاستثمار</span><span>${money(P.investmentsLimit, 0)}</span></div>` : ''}
       ${P.extraSavings ? `<div class="kv"><span>− ادخار إضافي</span><span>${money(P.extraSavings, 0)}</span></div>` : ''}
       ${TD?.plan?.unplanned ? `<div class="kv"><span>− تحويلات متغيّرة (أوبشن)</span><span>${money(TD.plan.unplanned, 0)}</span></div>` : ''}
-      <div class="kv total-line"><span>للصرف اليومي (${P.days} يوم)</span><span>${money(TD?.plan ? TD.plan.autoDaily : P.autoDaily, 0)} / يوم</span></div>
+      <div class="kv total-line"><span>للصرف اليومي (${P.days} يوم)</span><span>${money(TD && !TD.pending ? TD.limit : (TD?.plan ? TD.plan.autoDaily : P.autoDaily), 0)} / يوم</span></div>
       ${P.forDaily < 0 ? '<div class="alert">التزاماتك وادخارك أكبر من راتبك — راجع الأرقام</div>' : ''}</div>` : ''}
     <button class="btn primary block" id="b-save">حفظ</button>`;
 

@@ -55,10 +55,10 @@ t('الحد اليومي يتكيّف مع الصرف، والفاتورة ال�
   ];
   const r = today(st, txs, D('2026-10-29T18:00'));
   assert.equal(r.plan.days, 30);
-  assert.ok(Math.abs(r.plan.daily - 9000 / 30) < 0.01, 'الأساس ثابت');
-  // يوم٠: 9000/30=300، باقي 200 (يترحّل) ← المجمّع 8900 | يوم١: 8900/29 | صرف شهري ٣٠٠ ← 8600 | يوم٢: 8600/28
-  assert.ok(Math.abs(r.limit - 8600 / 28) < 0.01, 'limit ' + r.limit);
-  assert.ok(Math.abs(r.remainingToday - (8600 / 28 - 50)) < 0.01);
+  assert.ok(Math.abs(r.plan.daily - 6300 / 30) < 0.01, 'الأساس ثابت');
+  // يوم٠: 9000/30=300، باقي 110 (يترحّل) ← المجمّع 6200 | يوم١: 6200/29 | صرف شهري ٣٠٠ ← 5900 | يوم٢: 5900/28 (بعد خصم الإيجار ٢٧٠٠ والادخار)
+  assert.ok(Math.abs(r.limit - 5900 / 28) < 0.01, 'limit ' + r.limit);
+  assert.ok(Math.abs(r.remainingToday - (5900 / 28 - 50)) < 0.01);
   assert.equal(r.monthlySpent, 300);
 });
 t('بدون ترحيل', () => {
@@ -161,7 +161,7 @@ t('الاستثمار ينخصم قبل الحد اليومي، والتحويل
   assert.equal(r.plan.investmentsPlanned, 2100);
   assert.equal(r.plan.investments, 1200); // ينخصم بس اللي تحوّل فعلاً
   assert.equal(r.plan.days, 31);
-  assert.ok(Math.abs(r.plan.daily - (10000 - 1200) / 31) < 0.01);
+  assert.ok(Math.abs(r.plan.daily - (10000 - 2700 - 2100) / 31) < 0.01, 'الحد بعد خصم كل الالتزامات والمحافظ المتوقعة');
   assert.equal(today(st, [], D('2027-01-28T12:00')).plan.investmentsPlanned, 2900);
   assert.equal(today(st, [], D('2027-01-28T12:00')).plan.investments, 0);
   assert.equal(r.total, 0);
@@ -170,7 +170,7 @@ t('تحويل الأوبشن ينقص الحد اليومي', () => {
   const st = base({ savings: 0, monthlyBudget: 0 }); st.investments = invs;
   const r = today(st, [{ type: 'transfer', amount: 620, investmentId: 'o', date: '2026-11-28T10:00:00' }], D('2026-11-29T12:00'));
   assert.equal(r.plan.unplanned, 620);
-  assert.ok(Math.abs(r.plan.daily - (10000 - 620) / 31) < 0.01);
+  assert.ok(Math.abs(r.plan.daily - (10000 - 2700 - 2100 - 620) / 31) < 0.01);
   assert.equal(r.total, 0);
 });
 t('قبل بداية الحسبة: انتظار، والعمليات القديمة ما تنحسب', () => {
@@ -186,21 +186,24 @@ t('قبل بداية الحسبة: انتظار، والعمليات القدي�
 console.log(`\n${pass}/${pass + fail} نجحت`);
 if (fail) process.exit(1);
 
-t('الالتزام والمحفظة ينخصمون من الحد بس لما تأكّد السداد', () => {
+t('الحد اليومي بعد خصم كل الالتزامات والمحافظ المتوقعة، والمسدّد ينقص «المتبقي» وقت التأكيد', () => {
   const st = base({ savings: 0 }); st.investments = invs; st.commitments = [{ id: 'k', kind: 'other', name: 'ماما', amount: 2000, day: 1, paid: {} }];
   const key = '2026-11';
-  assert.equal(today(st, [], D('2026-11-29T12:00')).plan.commitments, 0);
+  const r0 = today(st, [], D('2026-11-29T12:00'));
+  assert.equal(r0.plan.commitments, 0);
+  assert.ok(Math.abs(r0.plan.daily - (10000 - 2000 - 2100) / 31) < 0.01, 'الحد من البداية بعد المتوقع');
   st.commitments[0].paid[key] = true; st.investments[0].done = { [key]: true };
-  const p = today(st, [], D('2026-11-29T12:00')).plan;
+  const r1 = today(st, [], D('2026-11-29T12:00')), p = r1.plan;
   assert.equal(p.commitments, 2000); assert.equal(p.investments, 1200);
-  assert.ok(Math.abs(p.daily - (10000 - 2000 - 1200) / 31) < 0.01);
+  assert.ok(Math.abs(p.daily - r0.plan.daily) < 0.01, 'التأكيد ما يغيّر الحد');
+  assert.ok(Math.abs((r0.dailyLeft - r1.dailyLeft) - (2000 + 1200)) < 0.01, 'التأكيد ينقص المتبقي');
 });
 
 t('المتبقي من الشهر: الفواتير من ميزانية الشهر تنقص المتبقي، والحد اليومي ما يتغير', () => {
   const st = base();
   const r = today(st, [{ type: 'bill', amount: 300, date: '2026-10-28T12:00:00', merchant: 'AMAZON' }], D('2026-10-29T18:00'));
   assert.equal(r.monthlySpent, 300);
-  assert.ok(Math.abs(r.plan.daily - 9000 / 30) < 0.01);
+  assert.ok(Math.abs(r.plan.daily - 6300 / 30) < 0.01);
   assert.ok(Math.abs(r.monthRemaining - (10000 - 1000 - 300)) < 0.01, 'monthRemaining ' + r.monthRemaining);
 });
 t('متبقي الدورة ينقص بفاتورة من ميزانية الشهر، والحد اليومي ثابت', () => {
@@ -236,4 +239,14 @@ t('ترحيل اختياري: يسأل عن فائض أمس، ولو رفضت ي
   assert.equal(b.carry, 0); assert.equal(b.pendingCarry, 0);
   st.settings.budget.carry = { [a.todayKey]: true };
   assert.ok(today(st, [{ type: 'purchase', amount: 100, date: '2026-10-27T12:00:00', merchant: 'X' }], d).carry > 0);
+});
+t('التزام جديد أو استثمار زيادة أو مشتريات الشهر تنزّل الحد اليومي', () => {
+  const st = base({ savings: 0 });
+  const d = D('2026-10-29T18:00');
+  const a = today(st, [], d).limit;
+  st.commitments.push({ id: 'n', kind: 'other', name: 'جديد', amount: 600, day: 5 });
+  const b = today(st, [], d).limit; assert.ok(b < a, 'التزام جديد');
+  const c = today(st, [{ type: 'purchase', amount: 900, date: '2026-10-28T12:00:00', merchant: 'IKEA', bucket: 'monthly' }], d).limit; assert.ok(c < b, 'تسوق من الشهر');
+  st.investments = [{ id: 'x', name: 'زيادة', amount: 500, overrides: {} }];
+  assert.ok(today(st, [], d).limit < b, 'استثمار');
 });
