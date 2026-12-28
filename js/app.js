@@ -16,6 +16,7 @@ const moneyFmt = new Intl.NumberFormat('ar-SA-u-nu-latn', { maximumFractionDigit
 const money = (n, d = 2) => `<span class="num m">${d === 0 ? moneyFmt.format(Math.round(n * 100) / 100) : fmt(n, d)}</span>`;
 const CUR_AR = { SAR: 'ر.س', USD: '$', EUR: '€', GBP: '£', AED: 'د.إ' };
 const curLabel = (c) => CUR_AR[c] || c;
+const BUILD = 63;
 const BASE_URL = location.origin + location.pathname.replace(/index\.html$/, '');
 
 const ui = { tab: 'home', period: 'cycle', offset: 0, card: 'all', q: '', catFilter: 'all', rTab: 'summary', rPeriod: 'month', rOffset: 0, openCat: null, acc: {}, allCats: false };
@@ -1326,7 +1327,9 @@ function renderSettings() {
     s.unparsed.length ? acc('unparsed', { ico: 'warning-circle', tint: '#ff3b30', title: 'رسائل ما انقرأت', sub: `${s.unparsed.length}`,
       body: `<div style="margin-top:12px">${s.unparsed.map((u) => `<div style="margin-bottom:12px"><div class="raw" dir="auto">${esc(u.text)}</div>
       <div class="btns" style="margin-top:8px"><button class="btn" data-manual="${u.id}">عدّل</button><button class="btn danger" data-rm="${u.id}">حذف</button></div></div>`).join('')}</div>` }) : '',
+    `<p class="small muted" id="build-note" style="text-align:center;margin:18px 0 0">نسخة ${BUILD}</p>`,
   ].join('');
+  fetch('sw.js', { cache: 'no-store' }).then((r) => r.text()).then((t) => { const m = t.match(/hisba-v(\d+)/); const n = $('#build-note'); if (m && n && +m[1] !== BUILD) n.innerHTML = `نسخة ${BUILD} — فيه تحديث <b>${m[1]}</b>: أغلق التطبيق وافتحه مرتين`; }).catch(() => {});
 
   view.querySelectorAll('[data-rm]').forEach((b) => b.onclick = () => store.removeUnparsed(b.dataset.rm));
   view.querySelectorAll('[data-manual]').forEach((b) => b.onclick = () => {
