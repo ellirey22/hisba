@@ -216,7 +216,7 @@ export function plan(state, now = new Date(), allTxs = state.txs || []) {
   // الالتزامات والمحافظ تنخصم من الميزانية لما تأكّد سدادها فقط (علامة صح أو عملية مربوطة)
   const rates = state.settings.rates;
   const txs = tracked(state, allTxs).filter((t) => { const d = new Date(t.date); return d >= cyc.start && d < cyc.end && !t.excluded; });
-  // المسدّد (للمتبقي) والمخطّط (للحد اليومي): الحد يُحسب بعد خصم كل الالتزامات والمحافظ المتوقعة أو المسدّدة (الأكبر)
+  // المسدّد هو اللي ينخصم؛ والمخطّط (commitmentsLimit/investmentsLimit) نحتفظ فيه للعرض فقط
   let commitments = 0, commitmentsMonthly = 0, commitmentsLimit = 0;
   for (const c of state.commitments || []) {
     const got = txs.filter((t) => matchCommitment(t, state.commitments)?.id === c.id).reduce((a, t) => a + sar(t, rates), 0);
@@ -235,7 +235,8 @@ export function plan(state, now = new Date(), allTxs = state.txs || []) {
   const extraSavings = +b.savings || 0;
   const savings = extraSavings + investments;
   const monthlyBudget = 0; // ما فيه ميزانية شهرية للمشتريات: التطبيق يفهم عاداتك من التقارير
-  const forDaily = b.salary - commitmentsLimit - extraSavings - investmentsLimit - monthlyBudget;
+  // الحد اليومي يتغيّر مع كل تعليم «تم»: يُخصم بس اللي سدّدته (علامة صح أو رسالة بنك مربوطة)
+  const forDaily = b.salary - commitments - extraSavings - investments - monthlyBudget;
   const autoDaily = Math.max(forDaily / cyc.days, 0);
   const daily = b.dailyOverride > 0 ? +b.dailyOverride : autoDaily;
   return { ...cyc, key, salary: +b.salary, commitmentsPlanned, investmentsPlanned: investmentsPlannedTotal, commitments, commitmentsMonthly, commitmentsLimit, investmentsLimit, savings, extraSavings, investments, monthlyBudget, forDaily, autoDaily, daily,
